@@ -1,5 +1,10 @@
 # TruthGuard AI
 
+## Live site and project report
+
+- [Open the live Vercel website](https://truthguard-ai-pi.vercel.app/)
+- [Download the Word project report](./docs/Project-Documentation.docx?raw=true)
+
 Developed by Mr E HEMANATHAN
 
 Manual news-evidence workspace for recording sources, comparing support and disagreement, filtering evidence, and exporting a review.
