@@ -3,7 +3,7 @@
 ## Live site and project report
 
 - [Open the live Vercel website](https://truthguard-ai-pi.vercel.app/)
-- [Download the Word project report](./docs/Project-Documentation.docx?raw=true)
+- [Download the Word project report](./docs/TruthGuard%20AI.docx?raw=true)
 
 Developed by Mr E HEMANATHAN
 
