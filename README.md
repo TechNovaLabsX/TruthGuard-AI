@@ -1,5 +1,7 @@
 # TruthGuard AI
 
+Developed by Mr E HEMANATHAN
+
 Manual news-evidence workspace for recording sources, comparing support and disagreement, filtering evidence, and exporting a review.
 
 [Open the GitHub Pages preview](https://technovalabsx.github.io/TruthGuard-AI/)
@@ -30,7 +32,7 @@ Manual news-evidence workspace for recording sources, comparing support and disa
 | --- | --- |
 | `normalizeEvidenceUrl()` | Validates and normalizes source links. |
 | `validDate()` | Checks evidence date input. |
-| `originCounts()` | Counts repeated origin labels for review. |
+| `relatedOriginRows()` | Groups notes connected by source URL or recorded origin for manual review. |
 | `displayOrder()` | Filters and orders evidence notes. |
 | `validateBackup()` | Rejects malformed project imports. |
 | `report()` | Formats the review for export. |
@@ -40,7 +42,7 @@ Manual news-evidence workspace for recording sources, comparing support and disa
 <details>
 <summary>Named functions in script.js</summary>
 
-`safeUrl()`, `summarize()`, `report()`, `normalizeEvidenceUrl()`, `reportField()`, `urlKey()`, `validDate()`, `validateBackup()`, `displayOrder()`, `originCounts()`, `downloadFile()`, `resetEditor()`, `editEntry()`, `render()`
+`safeUrl()`, `summarize()`, `report()`, `normalizeEvidenceUrl()`, `reportField()`, `urlKey()`, `validDate()`, `validateBackup()`, `displayOrder()`, `relatedOriginRows()`, `downloadFile()`, `resetEditor()`, `editEntry()`, `render()`
 
 </details>
 
@@ -71,9 +73,13 @@ For the Python command, open `http://localhost:8000`. Python serves the files on
 
 ## How to use
 
-1. Enter a claim. Add sources you independently checked, with notes and evidence direction.
+1. Load the optional fictional sample in an empty tab or enter a claim. Add sources you independently checked, with notes and evidence direction.
 2. Compare sources and flag repeated origin; use filters to focus your review.
 3. Export your notes or create a backup on a trusted device.
+
+## Tests
+
+Run `node --test app.test.js` with a current Node.js version. These tests cover regression logic and simulated DOM events; they do not replace browser testing.
 
 ## Scope and data notes
 

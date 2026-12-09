@@ -13,22 +13,42 @@ const entries=data.entries.map(r=>{if(!r||typeof r.title!=='string'||!r.title.tr
 return {title:r.title.trim(),url:normalizeEvidenceUrl(r.url),stance:r.stance,note:r.note.trim(),date:r.date,type:r.type,origin:normalizeEvidenceUrl(r.origin)}});
 return {claim:data.claim,entries}}
 function displayOrder(entries,stance,order){const visible=entries.map((entry,index)=>({entry,index})).filter(x=>!stance||x.entry.stance===stance);if(order!=='added')visible.sort((a,b)=>{const x=a.entry.date,y=b.entry.date;if(!x&&!y)return a.index-b.index;if(!x)return 1;if(!y)return -1;return (order==='newest'?-1:1)*x.localeCompare(y)||a.index-b.index});return visible}
-function originCounts(entries){const counts=new Map();for(const r of entries){const k=urlKey(r.origin||r.url);counts.set(k,(counts.get(k)||0)+1)}return counts}
+function relatedOriginRows(entries){
+ const parent=entries.map((_,i)=>i);
+ function root(i){while(parent[i]!==i){parent[i]=parent[parent[i]];i=parent[i]}return i}
+ const owners=new Map();
+ for(const [i,r] of entries.entries())for(const key of new Set([urlKey(r.url),urlKey(r.origin)])){
+  if(!key)continue;
+  if(owners.has(key))parent[root(i)]=root(owners.get(key));
+  else owners.set(key,i);
+ }
+ const sizes=new Map();for(let i=0;i<entries.length;i++){const group=root(i);sizes.set(group,(sizes.get(group)||0)+1)}
+ return new Set(entries.flatMap((_,i)=>sizes.get(root(i))>1?[i]:[]));
+}
 function downloadFile(body,type,name){const href=URL.createObjectURL(new Blob([body],{type}));const a=document.createElement('a');a.href=href;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(href),1000)}
 
 let editIndex=-1, revision=0, restoreAttempt=0;
 function resetEditor(){editIndex=-1;$('evidence').reset();$('save-entry').textContent='Add evidence';$('cancel-edit').hidden=true;$('form-feedback').textContent=''}
 function editEntry(i){const r=rows[i];editIndex=i;for(const [id,value] of [['title',r.title],['url',r.url],['stance',r.stance],['note',r.note],['published',r.date],['source-type',r.type],['origin',r.origin]])$(id).value=value;$('save-entry').textContent='Save changes';$('cancel-edit').hidden=false;$('form-feedback').textContent='Editing '+r.title;$('title').focus()}
-function render(){const {counts,domains}=summarize(rows);$('stats').textContent=rows.length?counts.supports+' support · '+counts.contradicts+' contradict · '+counts.context+' add context · '+domains+' distinct source hostname(s)':'No evidence notes added yet.';
-const visible=displayOrder(rows,$('view-stance').value,$('view-order').value);$('filtered').textContent='Showing '+visible.length+' of '+rows.length+' notes.';const list=$('entries');list.replaceChildren();const origins=originCounts(rows);
+function render(){const {counts,domains}=summarize(rows);$('stats').textContent=rows.length?counts.supports+' support · '+counts.contradicts+' contradict · '+counts.context+' add context · '+domains+' distinct normalized source hostname(s)':'No evidence notes added yet.';
+const visible=displayOrder(rows,$('view-stance').value,$('view-order').value);$('filtered').textContent='Showing '+visible.length+' of '+rows.length+' notes.';const list=$('entries');list.replaceChildren();const related=relatedOriginRows(rows);
 for(const {entry:r,index:i} of visible){const card=document.createElement('article');card.className='record';const h=document.createElement('h3');h.textContent=r.title;const tag=document.createElement('p');tag.className='quiet';tag.textContent=[labels[r.stance],sourceTypes[r.type],r.date].filter(Boolean).join(' · ');
 const link=document.createElement('a');link.href=r.url;link.target='_blank';link.rel='noopener noreferrer';link.referrerPolicy='no-referrer';link.textContent=safeUrl(r.url).hostname;
 const p=document.createElement('p');p.textContent=r.note;card.append(h,tag,link,p);if(r.origin){const origin=document.createElement('p');origin.className='quiet';origin.textContent='Recorded origin: '+r.origin;card.append(origin)}
-if(origins.get(urlKey(r.origin||r.url))>1){const flag=document.createElement('p');flag.className='quiet';flag.textContent='Shares a recorded origin or exact URL with another note. Check independence manually.';card.append(flag)}
+if(related.has(i)){const flag=document.createElement('p');flag.className='quiet';flag.textContent='Linked by a matching source URL or recorded origin. This is a clue to review, not proof of shared reporting.';card.append(flag)}
 const buttons=document.createElement('div');buttons.className='actions';for(const [label,handler] of [['Edit',()=>editEntry(i)],['Remove',()=>{rows.splice(i,1);revision++;if(editIndex===i)resetEditor();else if(editIndex>i)editIndex--;render();$('status').textContent='Evidence entry removed.';$('view-stance').focus()}]]){const button=document.createElement('button');button.textContent=label;button.type='button';button.className='alt';button.setAttribute('aria-label',label+' '+r.title);button.onclick=handler;buttons.append(button)}card.append(buttons);list.append(card)}
 $('export').disabled=!rows.length;}
 $('evidence').addEventListener('submit',event=>{event.preventDefault();const title=$('title').value.trim(),url=normalizeEvidenceUrl($('url').value),note=$('note').value.trim(),stance=$('stance').value,date=$('published').value,type=$('source-type').value;const originText=$('origin').value.trim(),origin=originText?normalizeEvidenceUrl(originText):'';if(!title||!url||!note||!validDate(date)||(originText&&!origin)){ $('form-feedback').textContent='Enter a title, note, valid date if supplied, and complete HTTP(S) URL(s) up to 1,000 characters after normalization.';return}
 if(editIndex<0&&rows.length>=100){$('form-feedback').textContent='Export or remove some entries before adding more.';return}const r={title,url,note,stance,date,type,origin};const edited=editIndex>=0;if(edited)rows[editIndex]=r;else rows.push(r);revision++;resetEditor();render();$('form-feedback').textContent=edited?'Changes saved.':'Evidence entry added.';$('title').focus();});
+$('example').onclick=()=>{
+ if(rows.length||['claim','title','url','origin','note','published'].some(id=>$(id).value.trim())){$('sample-feedback').textContent='The sample was not loaded because this tab already has draft work. Open a fresh tab to try it.';return}
+ $('claim').value='Fictional example: the Rivermint campus reading room opened at 9:00.';
+ rows.push(
+  {title:'Fictional facilities log',url:'https://example.invalid/rivermint/facilities-log',stance:'supports',note:'This fictional log records a staff member opening the room at 9:00. It does not show when visitors first entered.',date:'2025-01-10',type:'primary',origin:''},
+  {title:'Fictional bulletin summary',url:'https://example.invalid/rivermint/bulletin',stance:'context',note:'This invented summary repeats the facilities log. It is not an independent observation.',date:'2025-01-11',type:'repost',origin:'https://example.invalid/rivermint/facilities-log'}
+ );
+ revision++;render();$('sample-feedback').textContent='Fictional sample loaded. The example URLs are placeholders.';
+};
 $('cancel-edit').onclick=()=>{resetEditor();$('title').focus()};for(const id of ['view-stance','view-order'])$(id).onchange=render;
 $('export').onclick=()=>{const claim=$('claim').value.trim();if(!claim){$('status').textContent='Enter the claim before downloading notes.';$('claim').focus();return}downloadFile(report(claim,rows),'text/plain;charset=utf-8','truthguard-review.txt');$('status').textContent='Review exported.';};
 $('backup').onclick=()=>{downloadFile(JSON.stringify({format:'truthguard-review-v1',claim:$('claim').value,entries:rows},null,2),'application/json','truthguard-backup.json');$('status').textContent='Backup downloaded.'};
