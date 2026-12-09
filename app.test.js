@@ -41,3 +41,37 @@ test('backup validation and URL controls stay enforced',()=>{
  const api=setup();assert.equal(api.normalizeEvidenceUrl('ftp://example.invalid/document'),'');
  assert.throws(()=>api.validateBackup({format:'truthguard-review-v1',claim:'test',entries:[{title:'test',url:link('a'),stance:'context',note:'text',date:'2025-02-29',type:'primary',origin:''}]}),/invalid/);
 });
+
+test('manual checklist never infers a verdict and preserves next action after evidence changes',()=>{
+ const {doc,get}=mockDocument();
+ const api=Function('document',source+'\nreturn {readReview,report,rows};')(doc);
+ get('example').onclick();assert.equal(api.readReview().publisher,false);
+ get('review-publisher').checked=true;get('review-publisher').emit('change');
+ get('review-next').value='Find a second fictional observation';get('review-next').emit('input');
+ assert.match(get('review-status').textContent,/1 of 3 reminders marked done/);
+ assert.match(api.report(get('claim').value,api.rows,api.readReview()),/user-reported; no verdict/);
+ get('claim').emit('input');assert.equal(api.readReview().publisher,false);
+ assert.equal(api.readReview().next,'Find a second fictional observation');
+});
+test('legacy backups receive empty review; new review state validates and restores',()=>{
+ const {doc,get}=mockDocument();
+ const api=Function('document',source+'\nreturn {validateBackup,readReview,restoreReview};')(doc);
+ const base={format:'truthguard-review-v1',claim:'A fictional claim',entries:[]};
+ assert.deepEqual(api.validateBackup(base).review,{publisher:false,evidence:false,independent:false,next:''});
+ const r={publisher:true,evidence:false,independent:true,next:'Synthetic note'};
+ api.restoreReview(api.validateBackup({...base,review:r}).review);
+ assert.deepEqual(api.readReview(),r);
+ assert.throws(()=>api.validateBackup({...base,review:{...r,next:'x'.repeat(301)}}),/invalid manual review notes/);
+ get('example').onclick();assert.match(get('sample-feedback').textContent,/draft work/);
+});
+test('review input while a backup is loading prevents older state replacing the draft',async()=>{
+ const {doc,get}=mockDocument();
+ Function('document',source)(doc);
+ let read;
+ get('backup-file').files=[{size:100,text:()=>new Promise(resolve=>{read=resolve})}];
+ get('claim').value='Keep this synthetic claim';
+ const pending=get('restore').onclick();
+ get('review-next').value='New local work';get('review-next').emit('input');
+ read(JSON.stringify({format:'truthguard-review-v1',claim:'Old synthetic claim',entries:[]}));
+ await pending;assert.equal(get('claim').value,'Keep this synthetic claim');assert.match(get('status').textContent,/Draft changed/);
+});
