@@ -75,3 +75,42 @@ test('review input while a backup is loading prevents older state replacing the 
  read(JSON.stringify({format:'truthguard-review-v1',claim:'Old synthetic claim',entries:[]}));
  await pending;assert.equal(get('claim').value,'Keep this synthetic claim');assert.match(get('status').textContent,/Draft changed/);
 });
+
+test('evidence text, source type and stance can intersect without changing totals',()=>{
+ const {doc,get}=mockDocument();
+ Function('document',source)(doc);get('example').onclick();
+ get('evidence-query').value=' facilities log ';get('evidence-query').emit('input');
+ get('view-type').value='primary';get('view-type').emit('change');
+ assert.match(get('filtered').textContent,/Showing 1 of 2/);
+ assert.match(get('stats').textContent,/1 support · 0 contradict · 1 add context/);
+ get('view-type').value='secondary';get('view-type').emit('change');
+ assert.match(get('filtered').textContent,/Showing 0 of 2/);
+});
+test('note comparison and origin group index give review clues without a verdict',()=>{
+ const {doc,get}=mockDocument();Function('document',source)(doc);get('example').onclick();
+ assert.match(get('origin-groups').children[0].textContent,/Fictional facilities log ↔ Fictional bulletin summary/);
+ get('compare-first').value='0';get('compare-second').value='1';get('compare-first').emit('change');
+ assert.equal(get('compare-notes').children.length,2);assert.match(get('compare-status').textContent,/share a recorded source group/);
+ get('compare-second').value='0';get('compare-second').emit('change');
+ assert.equal(get('compare-notes').children.length,0);
+});
+test('visible index is filtered and omits titles by default, full links and private observations always',()=>{
+ const {doc,get}=mockDocument();Function('document',source)(doc);get('example').onclick();
+ get('view-stance').value='supports';get('view-stance').onchange();
+ const preview=get('index-preview').textContent;
+ assert.match(preview,/Source 1: Supports claim/);assert.doesNotMatch(preview,/Source 2|Fictional facilities log|https:|staff member/);
+ get('index-titles').checked=true;get('index-titles').emit('change');
+ assert.match(get('index-preview').textContent,/Fictional facilities log/);assert.doesNotMatch(get('index-preview').textContent,/Fictional bulletin/);
+});
+test('undo restores the latest deleted note in order and does not allow duplicate undo',()=>{
+ const {doc,get}=mockDocument();const api=Function('document',source+'\nreturn {rows};')(doc);get('example').onclick();
+ const card=get('entries').children[0],buttons=card.children.at(-1);buttons.children[1].onclick();
+ assert.equal(api.rows.length,1);assert.equal(get('undo-remove').disabled,false);
+ get('undo-remove').onclick();assert.deepEqual(api.rows.map(row=>row.title),['Fictional facilities log','Fictional bulletin summary']);
+ get('undo-remove').onclick();assert.equal(api.rows.length,2);assert.equal(get('undo-remove').disabled,true);
+});
+test('claim edits invalidate a prior removal and do not revive old notes',()=>{
+ const {doc,get}=mockDocument();const api=Function('document',source+'\nreturn {rows};')(doc);get('example').onclick();
+ get('entries').children[0].children.at(-1).children[1].onclick();get('claim').emit('input');
+ get('undo-remove').onclick();assert.equal(api.rows.length,1);assert.equal(get('undo-remove').disabled,true);
+});
